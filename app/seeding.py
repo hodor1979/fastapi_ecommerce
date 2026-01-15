@@ -7,6 +7,20 @@ from app.models import User as UserModel, Category as CategoryModel, Product as 
 from app.auth import hash_password
 
 
+async def truncate_db():
+    async with async_session_maker() as db:
+
+        print("🧹 Очищаю базу данных...")
+
+        # Удаляем в правильном порядке (учёт внешних ключей)
+        await db.execute(text("""
+            TRUNCATE TABLE reviews, products, categories, users 
+            RESTART IDENTITY CASCADE
+        """))
+
+        await db.commit()
+        print("✔ База очищена!")
+
 async def seed_data():
     async with async_session_maker() as db:
 
@@ -142,4 +156,3 @@ async def seed_data():
         await db.commit()
         print("🎉 Seeding completed!")
 
-# asyncio.run(seed_data())
