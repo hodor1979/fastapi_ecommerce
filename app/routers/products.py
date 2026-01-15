@@ -1,4 +1,4 @@
-from fastapi import Request
+from fastapi import Request, Query
 
 from app.dependencies.products import get_existing_product
 from app.models.users import User as UserModel
@@ -7,14 +7,14 @@ from app.auth import get_current_seller
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 # from sqlalchemy.orm import Session
 from starlette import status
 
 from app.models import Product as ProductModel, Category as CategoryModel
 
-from app.schemas import Product as ProductSchema, ProductCreate
+from app.schemas import Product as ProductSchema, ProductCreate, ProductList
 
 from app.db_depends import get_db
 
@@ -25,15 +25,33 @@ router = APIRouter(
 )
 
 
+@router.get("/", response_model=ProductList)
+async def get_all_products(
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Возвращает список всех активных товаров.
+    """
+    total_stmt = select(func.count()).select_from(ProductModel).where(
+        ProductModel.is_active == True)
+    total = await db.scalar(total_stmt) or 0
 
-@router.get("/", response_model=List[ProductSchema])
-async def get_all_products( request: Request, db: AsyncSession = Depends(get_db) ):
-    """
-    Отдаёт список всех товаров
-    """
-    stmt = select(ProductModel).where(ProductModel.is_active == True)
-    prods_selected = await db.scalars(stmt)
-    return prods_selected.all()
+    products_stmt = (
+        select(ProductModel)
+        .where(ProductModel.is_active == True)
+        .order_by(ProductModel.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    items = (await db.scalars(products_stmt)).all()
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
 
 @router.get("/category/{category_id}", response_model=List[ProductSchema])
 async def get_products_by_category(category_id: int, db: AsyncSession = Depends(get_db)):
