@@ -35,7 +35,7 @@ async def get_all_products(
     max_price: float | None = Query(None, ge=0, description="Максимальная цена товара"),
     in_stock: bool | None = Query(None, description="true — только товары в наличии, false — только без остатка"),
     seller_id: int | None = Query(None, description="ID продавца для фильтрации"),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(
